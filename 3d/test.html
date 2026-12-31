@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Grassland 3D Showcase - Food Chain Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas" aria-label="Grassland 3D Cartoon Diorama with All Four Characters"></canvas>
+
+    <header id="top-hud" class="hud-layer">
+      <div class="top-row">
+        <div class="title-pill">
+          <span>Grassland 3D Characters</span>
+        </div>
+        <div class="btn-row-compact">
+          <button id="test-reset-view" class="pill-btn" type="button">Reset View</button>
+          <a href="index.html" class="pill-btn pill-btn-green">Play Full 3D Game</a>
+        </div>
+      </div>
+      <div id="test-status" class="feedback-pill is-info" role="status">
+        Grass, Grasshopper, Frog &amp; Snake on natural platforms. Drag to rotate!
+      </div>
+    </header>
+
+    <footer id="bottom-dock" class="hud-layer">
+      <div class="panel-card compact-bar">
+        <div class="panel-title">Preview Character Animations</div>
+        <div class="btn-row">
+          <button class="btn btn-green btn-sm test-anim-btn is-active" data-anim="idle" type="button">Idle</button>
+          <button class="btn btn-amber btn-sm test-anim-btn" data-anim="hop" type="button">Hop</button>
+          <button class="btn btn-green btn-sm test-anim-btn" data-anim="eat" type="button">Eat</button>
+          <button class="btn btn-amber btn-sm test-anim-btn" data-anim="happy" type="button">Happy</button>
+          <button class="btn btn-slate btn-sm test-anim-btn" data-anim="sad" type="button">Sad</button>
+        </div>
+      </div>
+    </footer>
+
+    <section id="error-overlay" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2 class="modal-heading">Could not start 3D view</h2>
+        <p id="error-msg" class="modal-text">Please check WebGL support and refresh.</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="js/models.js?v=2"></script>
+  <script src="js/scene3d.js?v=2"></script>
+  <script src="js/test-scene.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Food Chain Builder 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas" aria-label="3D Food Chain Scene"></canvas>
+
+    <!-- Projected HTML labels shown ONLY during active gameplay -->
+    <div id="platform-labels" class="platform-labels hidden" aria-hidden="true"></div>
+
+    <!-- SCREEN 1: Promo Floating Island Diorama Home -->
+    <section id="home-screen" class="screen-layer promo-home">
+      <div class="promo-vignette" aria-hidden="true"></div>
+
+      <header class="title-header">
+        <h1 id="home-logo" class="title-main">Food Chain Builder</h1>
+        <div class="title-sub">Drag to spin &bull; Tap any living thing to explore</div>
+      </header>
+
+      <div class="top-tools">
+        <button class="parchment-btn" id="home-notes-btn" type="button" title="Field Notes">
+          <svg class="notes-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7a571c" d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm1 4v2h9V7H7zm0 4v2h9v-2H7zm0 4v2h6v-2H7z"/></svg>
+          <span class="n-label">Field Notes</span>
+        </button>
+        <button class="parchment-btn sound-btn" id="home-mute-btn" type="button" aria-label="Toggle sound" aria-pressed="false"></button>
+      </div>
+
+      <div class="field-tooltip" id="home-tooltip" role="status" aria-live="polite">
+        <div class="tt-tier" id="tt-biome">Grassland</div>
+        <div class="tt-name"><span id="tt-icon" class="tt-icon-wrap" aria-hidden="true"></span><span id="tt-name">Grasshopper</span></div>
+        <div class="tt-note" id="tt-note"></div>
+      </div>
+
+      <nav class="promo-bottom-dock" aria-label="Biome Selection">
+        <div class="wax-row">
+          <button class="wax-seal active" data-biome="grassland" type="button">
+            <span class="seal-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36"><path fill="#fffaf0" d="M7 27c1-6 3.5-11 7-15-1 5-1.5 9-1.5 15h-5.5zm8 0c0-8 1.5-14 4-19 1.5 5 2 11 2 19h-6zm8 0c.5-5 2-10 5.5-14-1 5-1 9.5-.5 14h-5z"/></svg>
+            </span>
+            <span>Grassland</span>
+          </button>
+          <button class="wax-seal" data-biome="pond" type="button">
+            <span class="seal-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36"><path fill="#fffaf0" d="M8 22c0-5 4.5-9 10-9s10 4 10 9c0 2.5-2.5 4-5 4H13c-2.5 0-5-1.5-5-4zm4-11a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zm7 0a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0z"/><path d="M13 21c3 2.5 7 2.5 10 0" stroke="#334f23" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+            </span>
+            <span>Pond</span>
+          </button>
+          <button class="wax-seal" data-biome="forest" type="button">
+            <span class="seal-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36"><path fill="#fffaf0" d="M18 5l7 9h-4l5 8h-5v7h-6v-7h-5l5-8h-4z"/></svg>
+            </span>
+            <span>Forest</span>
+          </button>
+          <button class="wax-seal" data-biome="ocean" type="button">
+            <span class="seal-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36"><path fill="#fffaf0" d="M4 21c3-6 9-9 15-8 3 .5 6 2.5 8 1.5 2-.8 3-3 5-3.5-1 4-2.5 6.5-5 7.5 1 2 .5 4-1.5 4-3 0-7.5-1-12-1-4.5 0-8 1-9.5-.5zm2 5c3-1.5 6-1.5 9 0s6 1.5 9 0 5-1.5 7 0" stroke="#fffaf0" stroke-width="2" stroke-linecap="round" fill-opacity="0.92"/></svg>
+            </span>
+            <span>Ocean</span>
+          </button>
+        </div>
+
+        <div class="play-wrap">
+          <button class="play-btn" id="home-play-btn" type="button">Play</button>
+        </div>
+      </nav>
+
+      <!-- Pinned-Polaroid Discovered Field Notes Modal -->
+      <div class="notes-modal-backdrop hidden" id="notes-modal" role="dialog" aria-label="Field Notes">
+        <div class="polaroid">
+          <button class="modal-close" id="notes-close-btn" type="button" aria-label="Close">&times;</button>
+          <h2 class="polaroid-title" id="notes-modal-title">Grassland Field Notes</h2>
+          <p class="polaroid-sub" id="notes-modal-sub">Discovered 0 / 25 living things &bull; 0 / 7 Stars</p>
+          <div class="notes-tabs" id="notes-tabs" role="tablist" aria-label="Biome Field Notes">
+            <button type="button" class="notes-tab active" data-notes-biome="grassland">Grassland</button>
+            <button type="button" class="notes-tab" data-notes-biome="pond">Pond</button>
+            <button type="button" class="notes-tab" data-notes-biome="forest">Forest</button>
+            <button type="button" class="notes-tab" data-notes-biome="ocean">Ocean</button>
+          </div>
+          <div class="chain-list" id="notes-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: Biome Level Page over the Continuous 3D Globe + 7 Stepping Stones -->
+    <section id="biome-levels-screen" class="screen-layer biome-levels-overlay hidden">
+      <div class="promo-vignette" aria-hidden="true"></div>
+      <div class="top-row levels-top-row">
+        <button id="biome-levels-back-btn" class="parchment-btn" type="button">&larr; Back</button>
+        <div id="biome-levels-title" class="title-pill level-biome-pill">Grassland Levels</div>
+        <button id="biome-levels-mute-btn" class="parchment-btn sound-btn" type="button" aria-label="Toggle sound" aria-pressed="false"></button>
+      </div>
+      <div id="biome-levels-summary" class="title-sub levels-sub-pill">
+        Stars earned: 0 / 7 &bull; Tap a stepping stone
+      </div>
+
+      <!-- Projected numbered stone badges synced cleanly to the 7 3D stepping stones -->
+      <div id="level-stone-badges" class="level-stone-badges" aria-label="Biome levels"></div>
+
+      <!-- Popover card when player taps one of the 7 stepping stones -->
+      <div id="level-stone-card" class="level-stone-card hidden" role="dialog" aria-label="Selected Level">
+        <div class="stone-card-head">
+          <div class="level-badges">
+            <span id="stone-lv-pill" class="level-num-pill">Lv 1</span>
+            <span id="stone-steps-pill" class="level-steps-pill">4 Steps</span>
+            <span id="stone-detritus-pill" class="level-detritus-pill hidden">Detritus</span>
+          </div>
+          <div class="stone-card-actions-top">
+            <span id="stone-star-badge" class="level-star" aria-hidden="true"></span>
+            <button id="stone-card-close" class="stone-close-btn" type="button" aria-label="Close level preview">&times;</button>
+          </div>
+        </div>
+        <h2 id="stone-lv-title" class="stone-lv-title">Sunny Meadow</h2>
+        <div id="stone-lv-chain" class="level-tile-chain is-mystery">? &rarr; ? &rarr; ? &rarr; ?</div>
+        <button id="level-start-btn" class="play-btn stone-start-btn" type="button">Start</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: Active Game Screen -->
+    <header id="top-hud" class="hud-layer hidden">
+      <div class="top-row game-top-row">
+        <button id="back-levels-btn" class="pill-btn" type="button">&larr; Levels</button>
+        <div class="title-pill compact-title">
+          <span id="hud-title">Grassland</span>
+        </div>
+        <div class="btn-row-compact">
+          <button id="reset-view-btn" class="pill-btn pill-btn-compact" type="button" title="Reset 3D camera angle">View</button>
+          <button id="mute-btn" class="circle-btn" type="button" aria-label="Toggle sound" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div id="feedback-pill" class="feedback-pill is-info" role="status">
+        Tap a card below, then tap a 3D platform!
+      </div>
+    </header>
+
+    <footer id="bottom-dock" class="hud-layer hidden">
+      <!-- Build phase: 4 shuffled creature cards -->
+      <div id="cards-tray" class="cards-tray hidden" aria-label="Food chain cards"></div>
+
+      <!-- What-If Choose phase -->
+      <div id="whatif-choose-panel" class="panel-card hidden">
+        <div class="panel-title">What If? Mode</div>
+        <div class="panel-sub">Tap any 3D creature platform above to remove it!</div>
+        <button id="wi-choose-replay" class="btn btn-green btn-sm" type="button">Play Again</button>
+      </div>
+
+      <!-- What-If Predict phase -->
+      <div id="whatif-predict-panel" class="predict-list hidden"></div>
+
+      <!-- What-If Result phase -->
+      <div id="whatif-result-panel" class="panel-card hidden">
+        <div id="wi-result-title" class="panel-title"></div>
+        <div id="wi-result-body" class="panel-sub"></div>
+        <div class="btn-row">
+          <button id="wi-try-another" class="btn btn-amber btn-sm" type="button">Try Another</button>
+          <button id="wi-result-replay" class="btn btn-green btn-sm" type="button">Play Again</button>
+        </div>
+      </div>
+
+      <!-- Tap-to-Inspect Placed Organism Card -->
+      <div id="inspect-card" class="panel-card inspect-card hidden" role="dialog" aria-label="Living Thing Details">
+        <div class="inspect-head">
+          <span id="inspect-icon" class="inspect-icon" aria-hidden="true"></span>
+          <div class="inspect-title-wrap">
+            <h3 id="inspect-name" class="inspect-name"></h3>
+            <span id="inspect-size" class="inspect-size-pill"></span>
+          </div>
+          <button id="inspect-close-btn" class="inspect-close-btn" type="button" aria-label="Close details">Done</button>
+        </div>
+        <div class="inspect-body">
+          <div class="inspect-row"><span class="inspect-k">Eats:</span> <span id="inspect-eats" class="inspect-v"></span></div>
+          <div class="inspect-row"><span class="inspect-k">Fun Fact:</span> <span id="inspect-fact" class="inspect-v"></span></div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Well Done Overlay -->
+    <section id="win-overlay" class="modal-backdrop hidden">
+      <div class="modal-card win-card">
+        <div id="win-emblem" class="win-emblem" aria-hidden="true"></div>
+        <h2 class="modal-heading">Well done!</h2>
+        <div id="win-chain-pill" class="chain-order-pill"></div>
+        <p id="win-desc" class="modal-text"></p>
+        <div class="win-actions">
+          <button id="win-next-btn" class="btn btn-green btn-md hidden" type="button">Next Level</button>
+          <button id="win-whatif-btn" class="btn btn-amber btn-md" type="button">What if?</button>
+          <button id="win-replay-btn" class="btn btn-green btn-md" type="button">Play Again</button>
+          <button id="win-levels-btn" class="btn btn-slate btn-md" type="button">All Levels</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fallback Notice -->
+    <section id="error-overlay" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2 class="modal-heading">Could not start 3D view</h2>
+        <p id="error-msg" class="modal-text">Please check WebGL support and refresh.</p>
+      </div>
+    </section>
+
+    <!-- Storybook Leaf Wipe Transition Overlay -->
+    <div id="leaf-wipe-overlay" class="leaf-wipe-overlay hidden" aria-hidden="true"></div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="js/data.js?v=2"></script>
+  <script src="js/sound.js?v=2"></script>
+  <script src="js/models.js?v=2"></script>
+  <script src="js/scene3d.js?v=2"></script>
+  <script src="js/main.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Food Chain Builder — 3D Biome Terrarium</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    :root {
+      --ink: #2b2118;
+      --paper: #f7f0df;
+      --paper-dark: #e6d7b9;
+      --brass: #c5963e;
+      --brass-dark: #7a571c;
+      --accent: #2f9e9b;
+      --glow: rgba(74, 212, 200, 0.55);
+      --sky-top: #0b2436;
+      --sky-mid: #164966;
+      --sky-bot: #2f7d99;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 52%, var(--sky-bot) 100%);
+      transition: background 1.1s ease;
+    }
+
+    /* Full-Viewport Three.js WebGL Canvas */
+    #terrariumCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #terrariumCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* Atmospheric Parchment Vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, transparent 50%, rgba(4, 8, 14, 0.56) 100%);
+    }
+
+    /* Top-Center Hand-Lettered Naturalist Title */
+    .title-header {
+      position: fixed;
+      top: clamp(12px, 2.2vh, 24px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .title-main {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(2.4rem, 5.2vw, 4.1rem);
+      font-weight: 700;
+      line-height: 0.95;
+      color: #fcf6e3;
+      letter-spacing: 0.02em;
+      text-shadow:
+        0 2px 0 rgba(43, 33, 24, 0.85),
+        0 4px 18px rgba(0, 0, 0, 0.55),
+        0 0 24px var(--glow);
+    }
+
+    .title-sub {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 14px;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: clamp(0.85rem, 1.5vw, 1.05rem);
+      font-weight: 600;
+      color: #f3e6c8;
+      letter-spacing: 0.08em;
+      background: rgba(34, 26, 18, 0.48);
+      border: 1px solid rgba(197, 150, 62, 0.55);
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* Top-Right Tools: Field Notes + Sound Mute/Unmute */
+    .top-tools {
+      position: fixed;
+      top: clamp(14px, 2.4vh, 24px);
+      right: clamp(14px, 2.2vw, 26px);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .parchment-btn {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+      background: linear-gradient(180deg, #faf4e6 0%, #e5d4b0 100%);
+      border: 2px solid var(--brass-dark);
+      border-radius: 999px;
+      padding: 8px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 0 0 1.5px var(--brass), 0 6px 16px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .parchment-btn:hover {
+      transform: translateY(-2px) scale(1.04);
+    }
+
+    .sound-btn {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      justify-content: center;
+      font-size: 1.15rem;
+    }
+
+    /* Hand-Drawn Field-Note Tooltip */
+    .field-tooltip {
+      position: fixed;
+      z-index: 40;
+      pointer-events: none;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 6px 18px 14px 16px;
+      padding: 10px 14px;
+      min-width: 185px;
+      max-width: 240px;
+      box-shadow: 4px 6px 0 rgba(25, 18, 12, 0.38), 0 12px 26px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transform: translate(-50%, -120%) scale(0.88) rotate(-1deg);
+      transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .field-tooltip.visible {
+      opacity: 1;
+      transform: translate(-50%, -120%) scale(1) rotate(-1deg);
+    }
+
+    .tt-tier {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+    }
+
+    .tt-name {
+      font-family: 'Caveat', cursive;
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.05;
+      margin: 1px 0 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tt-note {
+      font-size: 0.8rem;
+      line-height: 1.3;
+      color: #4d4135;
+    }
+
+    /* Bottom Dock: Curved Botanical Wax-Seal Biome Stamps + Parallax PLAY Button */
+    .bottom-dock {
+      position: fixed;
+      bottom: clamp(14px, 2.6vh, 26px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: min(96vw, 660px);
+      pointer-events: none;
+    }
+
+    .bottom-dock > * {
+      pointer-events: auto;
+    }
+
+    /* Curved Wax-Seal Stamp Arc */
+    .wax-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: clamp(10px, 2.4vw, 22px);
+    }
+
+    .wax-seal {
+      position: relative;
+      width: clamp(68px, 12vw, 84px);
+      height: clamp(68px, 12vw, 84px);
+      border-radius: 48% 52% 46% 54% / 52% 46% 54% 48%;
+      border: 2.5px solid rgba(255, 248, 226, 0.45);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      color: #fffaf0;
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 700;
+      font-size: clamp(0.74rem, 1.4vw, 0.86rem);
+      letter-spacing: 0.04em;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      box-shadow:
+        inset 0 2px 6px rgba(255, 255, 255, 0.3),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.35),
+        0 6px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .wax-seal[data-biome="ocean"] {
+      background: radial-gradient(circle at 35% 30%, #3aa3ba 0%, #155c70 68%, #0d3a47 100%);
+      transform: translateY(10px) rotate(-6deg);
+    }
+    .wax-seal[data-biome="swamp"] {
+      background: radial-gradient(circle at 35% 30%, #75994d 0%, #3d5928 68%, #253817 100%);
+      transform: translateY(0px) rotate(-2deg);
+    }
+    .wax-seal[data-biome="forest"] {
+      background: radial-gradient(circle at 35% 30%, #9c6239 0%, #5e3418 68%, #3b1f0d 100%);
+      transform: translateY(0px) rotate(2deg);
+    }
+    .wax-seal[data-biome="grassland"] {
+      background: radial-gradient(circle at 35% 30%, #c99d42 0%, #8a641b 68%, #573d0c 100%);
+      transform: translateY(10px) rotate(6deg);
+    }
+
+    .wax-seal .seal-icon {
+      font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+      line-height: 1;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+    }
+
+    .wax-seal:hover {
+      transform: translateY(-6px) scale(1.08) rotate(0deg);
+    }
+
+    .wax-seal.active {
+      border-color: #ffe8a3;
+      box-shadow:
+        inset 0 2px 8px rgba(255, 255, 255, 0.45),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.35),
+        0 0 0 3px var(--brass),
+        0 0 24px var(--glow),
+        0 8px 18px rgba(0, 0, 0, 0.45);
+      transform: translateY(-10px) scale(1.12) rotate(0deg);
+    }
+
+    /* Prominent Parallax-Tilting Brass Clasp PLAY Button */
+    .play-wrap {
+      perspective: 700px;
+    }
+
+    .play-btn {
+      position: relative;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.35rem, 2.6vw, 1.7rem);
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #fff9e8;
+      text-shadow: 0 2px 4px rgba(32, 20, 8, 0.7);
+      background: linear-gradient(180deg, #d8ab4c 0%, #9f6f20 62%, #764f12 100%);
+      border: 2.5px solid #f7e4b5;
+      border-radius: 999px;
+      padding: 12px 54px;
+      cursor: pointer;
+      box-shadow:
+        0 0 0 3px #4f350d,
+        0 6px 0 #3d2808,
+        0 14px 28px rgba(0, 0, 0, 0.5),
+        0 0 22px rgba(216, 171, 76, 0.35);
+      transform-style: preserve-3d;
+      transition: transform 0.12s ease-out, box-shadow 0.2s ease;
+    }
+
+    .play-btn:hover {
+      box-shadow:
+        0 0 0 3px #4f350d,
+        0 8px 0 #3d2808,
+        0 18px 34px rgba(0, 0, 0, 0.55),
+        0 0 30px var(--glow);
+    }
+
+    .play-btn:active {
+      box-shadow:
+        0 0 0 3px #4f350d,
+        0 2px 0 #3d2808,
+        0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Pinned-Polaroid Field Notes Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(10, 14, 16, 0.58);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .polaroid {
+      position: relative;
+      width: min(92vw, 430px);
+      background: #fdfbf4;
+      color: var(--ink);
+      padding: 28px 22px 26px;
+      border-radius: 4px;
+      border: 1.5px solid #d9cfb8;
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.5),
+        0 2px 0 rgba(0, 0, 0, 0.15);
+      transform: rotate(-1.5deg) scale(0.92);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .modal-backdrop.open .polaroid {
+      transform: rotate(-1.2deg) scale(1);
+    }
+
+    /* Pushpin at top of Polaroid */
+    .polaroid::before {
+      content: "";
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #e65c4f 0%, #99261c 75%, #5c130d 100%);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .polaroid-title {
+      font-family: 'Caveat', cursive;
+      font-size: 2rem;
+      line-height: 1;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .polaroid-sub {
+      text-align: center;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 0.95rem;
+      color: #665a4c;
+      margin-bottom: 14px;
+    }
+
+    .chain-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chain-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--paper);
+      border: 1.5px solid #dfd2b5;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .chain-tier {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      min-width: 76px;
+      text-align: center;
+    }
+
+    .chain-text strong {
+      display: block;
+      font-size: 0.95rem;
+      line-height: 1.15;
+    }
+
+    .chain-text span {
+      display: block;
+      font-size: 0.76rem;
+      color: #5c5043;
+      line-height: 1.2;
+    }
+
+    /* Launch Toast */
+    .launch-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.88);
+      z-index: 60;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2.5px solid var(--brass-dark);
+      border-radius: 16px;
+      padding: 16px 26px;
+      text-align: center;
+      box-shadow: 0 0 0 2px var(--brass), 0 18px 36px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .launch-toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .launch-toast h3 {
+      font-family: 'Caveat', cursive;
+      font-size: 1.9rem;
+      line-height: 1;
+    }
+
+    .launch-toast p {
+      font-size: 0.82rem;
+      color: #5c5043;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 680px) {
+      .parchment-btn .n-label {
+        display: none;
+      }
+      .title-header {
+        top: 64px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Three.js 3D Biome Terrarium Canvas -->
+  <canvas id="terrariumCanvas"></canvas>
+  <div class="vignette"></div>
+
+  <!-- Top-Center Hand-Lettered Title -->
+  <header class="title-header">
+    <h1 class="title-main">Food Chain Builder</h1>
+    <div class="title-sub">Drag to spin • Click any totem to pulse the chain</div>
+  </header>
+
+  <!-- Top-Right Field Notes & Audio Toggle -->
+  <div class="top-tools">
+    <button class="parchment-btn" id="notesBtn" type="button" title="Field Notes">
+      <span>📒</span><span class="n-label">Field Notes</span>
+    </button>
+    <button class="parchment-btn sound-btn" id="soundBtn" type="button" title="Toggle ambient audio" aria-label="Toggle Sound">
+      <span id="soundIcon">🔊</span>
+    </button>
+  </div>
+
+  <!-- Hand-Drawn Field-Note Tooltip -->
+  <div class="field-tooltip" id="fieldTooltip">
+    <div class="tt-tier" id="ttTier">Producer</div>
+    <div class="tt-name"><span id="ttIcon">🦠</span><span id="ttName">Phytoplankton</span></div>
+    <div class="tt-note" id="ttNote">Drifting solar engines powering the sea.</div>
+  </div>
+
+  <!-- Bottom Dock: Wax-Seal Biome Stamps + Parallax PLAY Button -->
+  <nav class="bottom-dock" aria-label="Biome Selection">
+    <div class="wax-row">
+      <button class="wax-seal active" data-biome="ocean" type="button">
+        <span class="seal-icon">🐋</span><span>Ocean</span>
+      </button>
+      <button class="wax-seal" data-biome="swamp" type="button">
+        <span class="seal-icon">🐸</span><span>Swamp</span>
+      </button>
+      <button class="wax-seal" data-biome="forest" type="button">
+        <span class="seal-icon">🦉</span><span>Forest</span>
+      </button>
+      <button class="wax-seal" data-biome="grassland" type="button">
+        <span class="seal-icon">🦅</span><span>Grassland</span>
+      </button>
+    </div>
+
+    <div class="play-wrap">
+      <button class="play-btn" id="playBtn" type="button">Play</button>
+    </div>
+  </nav>
+
+  <!-- Pinned-Polaroid Field Notes Modal -->
+  <div class="modal-backdrop" id="notesModal">
+    <div class="polaroid">
+      <button class="modal-close" id="closeNotes" type="button" aria-label="Close">✕</button>
+      <h2 class="polaroid-title" id="modalTitle">Ocean Field Notes</h2>
+      <p class="polaroid-sub">Specimen record • Five-tier living food chain</p>
+      <div class="chain-list" id="modalChainList"></div>
+    </div>
+  </div>
+
+  <!-- Launch Hook Toast -->
+  <div class="launch-toast" id="launchToast">
+    <h3 id="launchTitle">Entering Ocean...</h3>
+    <p>Triggered <code>window.onPlay(selectedBiome)</code></p>
+  </div>
+
+  <script>
+    // Ready-to-wire game launch hook
+    window.onPlay = function (selectedBiome) {
+      console.log("[Food Chain Builder] Launch biome:", selectedBiome);
+    };
+
+    // --- 4 BIOME CONFIGURATIONS ---
+    const BIOMES = {
+      ocean: {
+        name: "Ocean",
+        accent: "#2f9e9b",
+        glow: "rgba(74, 212, 200, 0.58)",
+        nebula: ["#0e5f7a", "#2bc4e3", "#0a2a47"],
+        sky: ["#041221", "#092a42", "#14536e"],
+        fog: 0x092438,
+        topColor: 0x1d8aa8,
+        waterColor: 0x2bc4e3,
+        waterOp: 0.74,
+        earthColor: 0x3b4d5e,
+        rockColor: 0x24313d,
+        crystalColor: 0x5ef2e8,
+        arcColor: 0x62f2ea,
+        hemiColor: 0xbdefff,
+        dirColor: 0xffefc9,
+        ambientFreq: 290,
+        ambientType: "lowpass",
+        ambientGain: 0.045,
+        chain: [
+          { icon: "🦠", tier: "Producer", name: "Phytoplankton", note: "Microscopic drifting solar panels making ocean oxygen." },
+          { icon: "🦐", tier: "Primary", name: "Zooplankton", note: "Tiny grazers riding the sunlit upper currents." },
+          { icon: "🐟", tier: "Secondary", name: "Sardine", note: "Silvery schooling fish flashing like living mirrors." },
+          { icon: "🐠", tier: "Tertiary", name: "Tuna", note: "Torpedo-fast hunter patrolling the open blue." },
+          { icon: "🦈", tier: "Apex", name: "Shark", note: "Apex guardian keeping the marine web in balance." }
+        ]
+      },
+      swamp: {
+        name: "Swamp",
+        accent: "#72a343",
+        glow: "rgba(163, 230, 53, 0.58)",
+        nebula: ["#2d5e2e", "#9de055", "#182e20"],
+        sky: ["#08140d", "#142e1b", "#294d2f"],
+        fog: 0x122618,
+        topColor: 0x476b35,
+        waterColor: 0x557d3b,
+        waterOp: 0.7,
+        earthColor: 0x4a3f2d,
+        rockColor: 0x30291e,
+        crystalColor: 0xbef264,
+        arcColor: 0xbef264,
+        hemiColor: 0xd0f0b5,
+        dirColor: 0xffe2a3,
+        ambientFreq: 420,
+        ambientType: "bandpass",
+        ambientGain: 0.032,
+        chain: [
+          { icon: "🌿", tier: "Producer", name: "Algae & Reeds", note: "Lush cattails and algae blanketing the warm marsh." },
+          { icon: "🦟", tier: "Primary", name: "Mosquito Larva", note: "Wriggling just beneath the mirror-still surface." },
+          { icon: "🐸", tier: "Secondary", name: "Bullfrog", note: "Booming croak echoing from lily pad to lily pad." },
+          { icon: "🐍", tier: "Tertiary", name: "Water Snake", note: "Silent swimmer weaving between cypress knees." },
+          { icon: "🐊", tier: "Apex", name: "Alligator", note: "Armored ambush sovereign of the misty wetlands." }
+        ]
+      },
+      forest: {
+        name: "Forest",
+        accent: "#c97d32",
+        glow: "rgba(251, 191, 36, 0.55)",
+        nebula: ["#3a6e42", "#f5b851", "#1d2e24"],
+        sky: ["#0a140f", "#183324", "#3d4732"],
+        fog: 0x14261c,
+        topColor: 0x3b6e3c,
+        waterColor: 0x3c8aa3,
+        waterOp: 0.6,
+        earthColor: 0x593d28,
+        rockColor: 0x38281c,
+        crystalColor: 0xfcd34d,
+        arcColor: 0xfcd34d,
+        hemiColor: 0xffe5b4,
+        dirColor: 0xffc885,
+        ambientFreq: 560,
+        ambientType: "bandpass",
+        ambientGain: 0.024,
+        chain: [
+          { icon: "🍃", tier: "Producer", name: "Oak Leaves", note: "Canopy food factory soaking up golden sunbeams." },
+          { icon: "🐛", tier: "Primary", name: "Caterpillar", note: "Munching tender green leaves along mossy boughs." },
+          { icon: "🐦", tier: "Secondary", name: "Sparrow", note: "Quick woodland songbird darting through trunks." },
+          { icon: "🐍", tier: "Tertiary", name: "Rat Snake", note: "Stealthy climber weaving through the tall pines." },
+          { icon: "🦉", tier: "Apex", name: "Great Owl", note: "Silent feathered hunter watching the forest floor." }
+        ]
+      },
+      grassland: {
+        name: "Grassland",
+        accent: "#d19b2e",
+        glow: "rgba(250, 204, 21, 0.58)",
+        nebula: ["#8c5b2b", "#f7d469", "#242e47"],
+        sky: ["#12182b", "#2a334f", "#5e4a38"],
+        fog: 0x1e2538,
+        topColor: 0x7ea346,
+        waterColor: 0x4ba5c9,
+        waterOp: 0.64,
+        earthColor: 0x7a5b3a,
+        rockColor: 0x4d3c2b,
+        crystalColor: 0xffe066,
+        arcColor: 0xffe066,
+        hemiColor: 0xfff0c2,
+        dirColor: 0xffcf7d,
+        ambientFreq: 680,
+        ambientType: "bandpass",
+        ambientGain: 0.028,
+        chain: [
+          { icon: "🌾", tier: "Producer", name: "Tall Grass", note: "Golden prairie blades swaying in the warm breeze." },
+          { icon: "🦗", tier: "Primary", name: "Grasshopper", note: "Spring-loaded jumper munching fresh grass tips." },
+          { icon: "🐭", tier: "Secondary", name: "Shrew", note: "Busy little burrower tracking rustling stems." },
+          { icon: "🐍", tier: "Tertiary", name: "Garter Snake", note: "Agile hunter winding through sunlit tufts." },
+          { icon: "🦅", tier: "Apex", name: "Red-Tailed Hawk", note: "Soars high above the plains on wide thermals." }
+        ]
+      }
+    };
+
+    const TIME_PRESETS = {
+      day: { hemi: 1.05, dir: 1.35, dirColor: 0xfff5db, rim: 0.55, stars: 0, glowMult: 1.0, fireflyOp: 0.25 },
+      dusk: { hemi: 0.68, dir: 1.05, dirColor: 0xffa366, rim: 0.9, stars: 0.45, glowMult: 1.45, fireflyOp: 0.75 },
+      night: { hemi: 0.34, dir: 0.48, dirColor: 0x8fb8ff, rim: 1.25, stars: 0.95, glowMult: 2.0, fireflyOp: 1.0 }
+    };
+
+    let currentBiome = "ocean";
+    let soundOn = true;
+    let audioCtx = null;
+    let ambientSrc = null;
+    let ambientTimer = null;
+    let isZooming = false;
+
+    // --- PROCEDURAL WEB AUDIO ---
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    }
+
+    function playNote(freq, dur = 0.22, type = "triangle", vol = 0.085) {
+      if (!soundOn) return;
+      try {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.04, now + dur);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      } catch (e) {}
+    }
+
+    function stopAmbient() {
+      if (ambientTimer) { clearInterval(ambientTimer); ambientTimer = null; }
+      if (ambientSrc) {
+        try { ambientSrc.stop(); } catch (e) {}
+        ambientSrc = null;
+      }
+    }
+
+    function startAmbient(biomeKey) {
+      stopAmbient();
+      if (!soundOn) return;
+      const b = BIOMES[biomeKey];
+      try {
+        ensureAudio();
+        const size = audioCtx.sampleRate * 2;
+        const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < size; i++) {
+          const w = Math.random() * 2 - 1;
+          data[i] = (last + 0.025 * w) / 1.025;
+          last = data[i];
+          data[i] *= 2.4;
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = b.ambientType;
+        filter.frequency.value = b.ambientFreq;
+        const gain = audioCtx.createGain();
+        gain.gain.value = b.ambientGain;
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        src.start();
+        ambientSrc = src;
+
+        if (biomeKey === "swamp") {
+          ambientTimer = setInterval(() => {
+            if (!soundOn) return;
+            playNote(1180, 0.09, "sine", 0.015);
+          }, 2600);
+        } else if (biomeKey === "forest" || biomeKey === "grassland") {
+          ambientTimer = setInterval(() => {
+            if (!soundOn) return;
+            const notes = [523.25, 659.25, 783.99, 880];
+            playNote(notes[Math.floor(Math.random() * notes.length)], 0.25, "sine", 0.014);
+          }, 3400);
+        }
+      } catch (e) {}
+    }
+
+    // --- THREE.JS SCENE SETUP ---
+    const canvas = document.getElementById("terrariumCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(BIOMES.ocean.fog, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 180);
+    const baseCamZ = 14.5;
+    camera.position.set(0, 4.1, baseCamZ);
+    camera.lookAt(0, 0.35, 0);
+
+    // Locked lush golden-hour / bioluminescent studio lighting (shifts tint per biome)
+    const hemiLight = new THREE.HemisphereLight(BIOMES.ocean.hemiColor, 0x1c2833, 0.92);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(BIOMES.ocean.dirColor, 1.45);
+    dirLight.position.set(9, 14, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    scene.add(dirLight);
+
+    const rimLight = new THREE.PointLight(BIOMES.ocean.arcColor, 1.35, 36);
+    rimLight.position.set(-9, 3.5, -7);
+    scene.add(rimLight);
+
+    const underGlow = new THREE.PointLight(BIOMES.ocean.crystalColor, 1.1, 18);
+    underGlow.position.set(0, -3.4, 0);
+    scene.add(underGlow);
+
+    // --- CELESTIAL OBSERVATORY OUTER SPACE BACKDROP ---
+    const spaceGroup = new THREE.Group();
+    scene.add(spaceGroup);
+
+    // Multi-sized twinkling starfield (2 parallax layers)
+    function makeStarLayer(count, minR, maxR, size, opacity) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const r = minR + Math.random() * (maxR - minR);
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+        pos[i * 3 + 1] = r * Math.cos(ph);
+        pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ color: 0xfff8dc, size, transparent: true, opacity, depthWrite: false });
+      return new THREE.Points(geo, mat);
+    }
+
+    const starsFar = makeStarLayer(420, 34, 64, 0.24, 0.82);
+    const starsNear = makeStarLayer(180, 18, 34, 0.34, 0.92);
+    spaceGroup.add(starsFar);
+    spaceGroup.add(starsNear);
+
+    // Soft radial nebula cloud sprites that smoothly tint to the selected biome
+    function createNebulaTexture(hexColor) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const cx = c.getContext("2d");
+      const g = cx.createRadialGradient(128, 128, 10, 128, 128, 124);
+      g.addColorStop(0, hexColor);
+      g.addColorStop(0.45, hexColor + "88");
+      g.addColorStop(1, hexColor + "00");
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const nebulaSprites = [];
+    const nebulaOffsets = [
+      [-16, 7, -26, 26], [18, -5, -28, 30], [0, 11, -32, 34],
+      [-12, -10, -24, 24], [15, 8, -22, 22]
+    ];
+    nebulaOffsets.forEach(([x, y, z, scale], i) => {
+      const mat = new THREE.SpriteMaterial({
+        map: createNebulaTexture(BIOMES.ocean.nebula[i % 3]),
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(x, y, z);
+      sp.scale.set(scale, scale, 1);
+      spaceGroup.add(sp);
+      nebulaSprites.push(sp);
+    });
+
+    // Slowly drifting orbital dust / crystal ring in deep space
+    const orbitDustCount = 220;
+    const orbitDustGeo = new THREE.BufferGeometry();
+    const orbitDustPos = new Float32Array(orbitDustCount * 3);
+    for (let i = 0; i < orbitDustCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 9.5 + Math.random() * 8.5;
+      orbitDustPos[i * 3] = Math.cos(a) * r;
+      orbitDustPos[i * 3 + 1] = (Math.random() - 0.5) * 2.2;
+      orbitDustPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    orbitDustGeo.setAttribute("position", new THREE.BufferAttribute(orbitDustPos, 3));
+    const orbitDustMat = new THREE.PointsMaterial({ color: BIOMES.ocean.crystalColor, size: 0.19, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+    const orbitDust = new THREE.Points(orbitDustGeo, orbitDustMat);
+    orbitDust.rotation.x = 0.25;
+    orbitDust.rotation.z = -0.18;
+    spaceGroup.add(orbitDust);
+
+    // Faint shooting stars
+    const shootingStars = [];
+    for (let i = 0; i < 3; i++) {
+      const sGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(2.8, 0.9, 0)]);
+      const sMat = new THREE.LineBasicMaterial({ color: 0xfff8e7, transparent: true, opacity: 0 });
+      const line = new THREE.Line(sGeo, sMat);
+      spaceGroup.add(line);
+      shootingStars.push({ line, mat: sMat, life: -Math.random() * 6, vx: 0, vy: 0 });
+    }
+
+    // Huge distant rotating brass celestial armillary sphere / meridian cage framing the island
+    const armillaryCage = new THREE.Group();
+    const cageMat = new THREE.MeshStandardMaterial({ color: 0xc99a3e, metalness: 0.85, roughness: 0.28, transparent: true, opacity: 0.42 });
+    const cageAngles = [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 3], [0, -Math.PI / 3]];
+    cageAngles.forEach(([rx, ry]) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.055, 8, 96), cageMat);
+      ring.rotation.set(rx, ry, 0);
+      armillaryCage.add(ring);
+    });
+    const equatorCage = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.08, 10, 96), cageMat);
+    equatorCage.rotation.x = Math.PI / 2;
+    armillaryCage.add(equatorCage);
+    spaceGroup.add(armillaryCage);
+
+    // --- ROOT DIORAMA GROUP (drag-to-spin + gentle orbit) ---
+    const diorama = new THREE.Group();
+    scene.add(diorama);
+
+    // 1. FLOATING ISLAND WITH MULTI-LAYERED GEOLOGICAL STRATA, CRYSTAL VEINS & DANGLING ROOTS
+    const island = new THREE.Group();
+    diorama.add(island);
+
+    const rockMat = new THREE.MeshStandardMaterial({ color: BIOMES.ocean.rockColor, roughness: 0.9, flatShading: true });
+    const earthMat = new THREE.MeshStandardMaterial({ color: BIOMES.ocean.earthColor, roughness: 0.85, flatShading: true });
+    const topMat = new THREE.MeshStandardMaterial({ color: BIOMES.ocean.topColor, roughness: 0.8, flatShading: true });
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: BIOMES.ocean.crystalColor, emissive: BIOMES.ocean.crystalColor, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.35, flatShading: true
+    });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: BIOMES.ocean.waterColor, roughness: 0.15, metalness: 0.1, transparent: true, opacity: BIOMES.ocean.waterOp
+    });
+
+    // Bottom deep rocky cone
+    const baseRock = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 0.4, 2.55, 9), rockMat);
+    baseRock.position.y = -2.35;
+    baseRock.castShadow = true;
+    island.add(baseRock);
+
+    // Mid-lower dark basalt stratum
+    const midRock = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.65, 0.55, 10), rockMat);
+    midRock.position.y = -1.25;
+    island.add(midRock);
+
+    // Middle earth/subsoil cross-section stratum
+    const earthLayer = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 2.9, 0.82, 11), earthMat);
+    earthLayer.position.y = -0.68;
+    earthLayer.castShadow = true;
+    earthLayer.receiveShadow = true;
+    island.add(earthLayer);
+
+    // Top surface plate
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(3.62, 3.45, 0.48, 12), topMat);
+    topCap.position.y = -0.04;
+    topCap.receiveShadow = true;
+    island.add(topCap);
+
+    // Translucent water lens / cutaway cross-section
+    const waterCap = new THREE.Mesh(new THREE.CylinderGeometry(3.52, 3.42, 0.36, 24), waterMat);
+    waterCap.position.y = 0.28;
+    island.add(waterCap);
+
+    // Animated foam / ripple rings around the island edges
+    const rippleMat1 = new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+    const rippleMat2 = new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+    const ripple1 = new THREE.Mesh(new THREE.RingGeometry(3.55, 3.72, 40), rippleMat1);
+    ripple1.rotation.x = -Math.PI / 2;
+    ripple1.position.y = 0.47;
+    island.add(ripple1);
+    const ripple2 = new THREE.Mesh(new THREE.RingGeometry(3.8, 3.92, 40), rippleMat2);
+    ripple2.rotation.x = -Math.PI / 2;
+    ripple2.position.y = 0.47;
+    island.add(ripple2);
+
+    // Jagged glowing crystal veins protruding underneath the island
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.25;
+      const r = 1.0 + (i % 3) * 0.65;
+      const h = 0.55 + (i % 3) * 0.32;
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.18, h, 5), crystalMat);
+      shard.position.set(Math.cos(a) * r, -2.0 - (i % 2) * 0.4, Math.sin(a) * r);
+      shard.rotation.set(Math.PI + (Math.random() - 0.5) * 0.65, Math.random() * Math.PI, (Math.random() - 0.5) * 0.65);
+      island.add(shard);
+    }
+
+    // Dangling vine roots beneath the earth stratum
+    const rootMat = new THREE.MeshStandardMaterial({ color: 0x4d3623, roughness: 0.95 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r = 2.6 + (i % 2) * 0.45;
+      const len = 0.9 + (i % 3) * 0.55;
+      const root = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.015, len, 5), rootMat);
+      root.position.set(Math.cos(a) * r, -1.05 - len * 0.5, Math.sin(a) * r);
+      root.rotation.z = (Math.random() - 0.5) * 0.28;
+      island.add(root);
+    }
+
+    // 2. BRASS ASTROLABE GIMBAL RINGS WITH ENGRAVED TICKS, RIVETS, CARDINAL MARKERS & GLOWING FILIGREE
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd1a141, metalness: 0.82, roughness: 0.26 });
+    const tickMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, metalness: 0.7, roughness: 0.3 });
+    const filigreeMat = new THREE.MeshBasicMaterial({ color: BIOMES.ocean.arcColor, transparent: true, opacity: 0.55 });
+
+    const gimbalOuter = new THREE.Group();
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(4.55, 0.072, 12, 96), brassMat);
+    gimbalOuter.add(outerRing);
+    gimbalOuter.rotation.x = Math.PI / 2.25;
+    gimbalOuter.rotation.y = 0.28;
+
+    // 36 engraved degree tick marks, 12 brass rivets, and 4 cardinal diamond markers
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const major = i % 3 === 0;
+      const cardinal = i % 9 === 0;
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(major ? 0.048 : 0.025, major ? 0.3 : 0.16, 0.055), tickMat);
+      tick.position.set(Math.cos(a) * 4.55, Math.sin(a) * 4.55, 0);
+      tick.rotation.z = a - Math.PI / 2;
+      gimbalOuter.add(tick);
+
+      if (major) {
+        const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), tickMat);
+        rivet.position.set(Math.cos(a) * 4.55, Math.sin(a) * 4.55, 0.07);
+        gimbalOuter.add(rivet);
+      }
+      if (cardinal) {
+        const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), crystalMat);
+        marker.position.set(Math.cos(a) * 4.92, Math.sin(a) * 4.92, 0);
+        gimbalOuter.add(marker);
+      }
+    }
+    const outerFiligree = new THREE.Mesh(new THREE.TorusGeometry(4.36, 0.018, 8, 96), filigreeMat);
+    gimbalOuter.add(outerFiligree);
+    diorama.add(gimbalOuter);
+
+    const gimbalInner = new THREE.Mesh(new THREE.TorusGeometry(4.15, 0.048, 10, 80), brassMat);
+    gimbalInner.rotation.x = Math.PI / 3.1;
+    gimbalInner.rotation.z = -0.35;
+    diorama.add(gimbalInner);
+
+    // 3. BIOME PROPS & DYNAMIC WEATHER / ATMOSPHERIC LIFE
+    const biomeProps = {
+      ocean: new THREE.Group(),
+      swamp: new THREE.Group(),
+      forest: new THREE.Group(),
+      grassland: new THREE.Group()
+    };
+    Object.values(biomeProps).forEach(g => island.add(g));
+
+    // --- OCEAN: Coral clusters, swaying kelp, rising bubbles, swimming fish silhouettes ---
+    const coralCols = [0xff6f61, 0xffb347, 0x45d1c6, 0xf272a8];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r = 0.85 + (i % 3) * 0.78;
+      const h = 0.55 + (i % 3) * 0.38;
+      const coral = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.28, h, 6),
+        new THREE.MeshStandardMaterial({ color: coralCols[i % 4], roughness: 0.65, flatShading: true })
+      );
+      coral.position.set(Math.cos(a) * r, h * 0.5 + 0.1, Math.sin(a) * r);
+      biomeProps.ocean.add(coral);
+    }
+
+    const kelpList = [];
+    const kelpMat = new THREE.MeshStandardMaterial({ color: 0x1e8f6e, roughness: 0.75 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      const r = 1.9 + (i % 2) * 0.55;
+      const kelp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35 + (i % 2) * 0.4, 0.04), kelpMat);
+      kelp.position.set(Math.cos(a) * r, 0.85, Math.sin(a) * r);
+      biomeProps.ocean.add(kelp);
+      kelpList.push({ m: kelp, p: i * 0.8 });
+    }
+
+    // --- OCEAN: swimming fish silhouettes & rising bubbles ---
+    const fishList = [];
+    const fishMat = new THREE.MeshStandardMaterial({ color: 0x0b2e3d, roughness: 0.5, flatShading: true });
+    for (let i = 0; i < 6; i++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.52, 4), fishMat);
+      f.rotation.z = Math.PI / 2;
+      biomeProps.ocean.add(f);
+      fishList.push({ m: f, r: 1.5 + (i % 3) * 0.65, sp: 0.75 + i * 0.15, ph: i * 1.1, y: 0.75 + (i % 3) * 0.35 });
+    }
+
+    const bubbleCount = 38;
+    const bubbleGeo = new THREE.BufferGeometry();
+    const bubblePos = new Float32Array(bubbleCount * 3);
+    for (let i = 0; i < bubbleCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 2.8;
+      bubblePos[i * 3] = Math.cos(a) * r;
+      bubblePos[i * 3 + 1] = Math.random() * 2.6 + 0.2;
+      bubblePos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    bubbleGeo.setAttribute("position", new THREE.BufferAttribute(bubblePos, 3));
+    const bubbles = new THREE.Points(bubbleGeo, new THREE.PointsMaterial({ color: 0xc2f8ff, size: 0.16, transparent: true, opacity: 0.78 }));
+    biomeProps.ocean.add(bubbles);
+
+    // --- SWAMP: Twisted cypress trees, lily pads, drifting ground mist, blinking fireflies, subtle rain ---
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.9, flatShading: true });
+    function addTree(group, x, z, scale, leafColor, pine = false) {
+      const t = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.15, 6), woodMat);
+      trunk.position.y = 0.58;
+      trunk.castShadow = true;
+      t.add(trunk);
+      const lMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.85, flatShading: true });
+      if (pine) {
+        for (let k = 0; k < 3; k++) {
+          const c = new THREE.Mesh(new THREE.ConeGeometry(0.75 - k * 0.18, 0.85, 6), lMat);
+          c.position.y = 1.1 + k * 0.52;
+          c.castShadow = true;
+          t.add(c);
+        }
+      } else {
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78, 0), lMat);
+        crown.position.y = 1.35;
+        crown.castShadow = true;
+        t.add(crown);
+      }
+      t.position.set(x, 0.15, z);
+      t.scale.setScalar(scale);
+      group.add(t);
+    }
+
+    addTree(biomeProps.swamp, -1.4, -0.9, 1.05, 0x456b34);
+    addTree(biomeProps.swamp, 1.5, -0.6, 0.95, 0x3b5e2d);
+    addTree(biomeProps.swamp, -0.3, -1.6, 1.1, 0x50783c);
+
+    // Glowing swamp mushrooms & cattails
+    const shroomCapMat = new THREE.MeshStandardMaterial({ color: 0xc2ff66, emissive: 0x8ae62e, emissiveIntensity: 0.65, roughness: 0.4 });
+    const shroomStemMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.8 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.5;
+      const r = 1.3 + (i % 2) * 0.8;
+      const sh = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.28, 6), shroomStemMat);
+      stem.position.y = 0.14;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), shroomCapMat);
+      cap.position.y = 0.25;
+      sh.add(stem, cap);
+      sh.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r);
+      biomeProps.swamp.add(sh);
+    }
+    const cattailMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9 });
+    const stalkMat = new THREE.MeshStandardMaterial({ color: 0x4e7a34, roughness: 0.8 });
+    for (let i = 0; i < 8; i++) {
+      const a = i * 0.85;
+      const r = 2.4 + (i % 2) * 0.3;
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.05, 5), stalkMat);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 6), cattailMat);
+      top.position.y = 0.36;
+      st.add(top);
+      st.position.set(Math.cos(a) * r, 0.72, Math.sin(a) * r);
+      biomeProps.swamp.add(st);
+    }
+
+    const lilyMat = new THREE.MeshStandardMaterial({ color: 0x62a844, roughness: 0.7 });
+    for (let i = 0; i < 6; i++) {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 10, 1, false, 0, Math.PI * 1.8), lilyMat);
+      pad.position.set((Math.random() - 0.5) * 3.6, 0.48, (Math.random() - 0.3) * 2.8);
+      biomeProps.swamp.add(pad);
+    }
+
+    const mistMat = new THREE.MeshBasicMaterial({ color: 0xcbe8ba, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    const mistDisc = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24), mistMat);
+    mistDisc.rotation.x = -Math.PI / 2;
+    mistDisc.position.y = 0.65;
+    biomeProps.swamp.add(mistDisc);
+
+    const fireflyCount = 24;
+    const ffGeo = new THREE.BufferGeometry();
+    const ffPos = new Float32Array(fireflyCount * 3);
+    for (let i = 0; i < fireflyCount; i++) {
+      ffPos[i * 3] = (Math.random() - 0.5) * 5.2;
+      ffPos[i * 3 + 1] = 0.6 + Math.random() * 2.0;
+      ffPos[i * 3 + 2] = (Math.random() - 0.5) * 5.2;
+    }
+    ffGeo.setAttribute("position", new THREE.BufferAttribute(ffPos, 3));
+    const ffMat = new THREE.PointsMaterial({ color: 0xd9ff66, size: 0.22, transparent: true, opacity: 0.75 });
+    const fireflies = new THREE.Points(ffGeo, ffMat);
+    biomeProps.swamp.add(fireflies);
+    // --- FOREST: Pine & oak cluster, mossy boulders, fallen logs, tumbling leaves, warm sunbeam shafts ---
+    addTree(biomeProps.forest, -1.5, -0.8, 1.1, 0x2d6e38, true);
+    addTree(biomeProps.forest, 0.2, -1.4, 1.25, 0x24592d, true);
+    addTree(biomeProps.forest, 1.6, -0.4, 1.0, 0x3b8542, true);
+    addTree(biomeProps.forest, -0.8, 1.1, 0.9, 0x4b9444, false);
+    addTree(biomeProps.forest, 1.1, 1.2, 0.8, 0x3f823a, false);
+
+    const boulderMat = new THREE.MeshStandardMaterial({ color: 0x6d7a72, roughness: 0.95, flatShading: true });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + (i % 2) * 0.14, 0), boulderMat);
+      rock.position.set(Math.cos(a) * 2.1, 0.28, Math.sin(a) * 1.9);
+      biomeProps.forest.add(rock);
+    }
+    const fallenLog = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 1.5, 7), woodMat);
+    fallenLog.rotation.z = Math.PI / 2;
+    fallenLog.rotation.y = 0.5;
+    fallenLog.position.set(0.2, 0.3, 1.55);
+    biomeProps.forest.add(fallenLog);
+
+    const leafCount = 34;
+    const leafGeo = new THREE.BufferGeometry();
+    const leafPos = new Float32Array(leafCount * 3);
+    for (let i = 0; i < leafCount; i++) {
+      leafPos[i * 3] = (Math.random() - 0.5) * 5.6;
+      leafPos[i * 3 + 1] = Math.random() * 3.4 + 0.4;
+      leafPos[i * 3 + 2] = (Math.random() - 0.5) * 5.6;
+    }
+    leafGeo.setAttribute("position", new THREE.BufferAttribute(leafPos, 3));
+    const leaves = new THREE.Points(leafGeo, new THREE.PointsMaterial({ color: 0xf4a261, size: 0.16, transparent: true, opacity: 0.85 }));
+    biomeProps.forest.add(leaves);
+    // --- GRASSLAND: Acacia tree, rock outcrops, swaying grass tufts, wind streaks ---
+    addTree(biomeProps.grassland, -1.2, -0.7, 1.15, 0x8ea33b, false);
+    addTree(biomeProps.grassland, 1.55, -1.0, 0.85, 0x9ab042, false);
+    const grassRockMat = new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 0.92, flatShading: true });
+    for (let i = 0; i < 5; i++) {
+      const outcrop = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + (i % 2) * 0.15, 0), grassRockMat);
+      outcrop.position.set(-0.6 + i * 0.65, 0.28, 1.4 - (i % 2) * 0.7);
+      biomeProps.grassland.add(outcrop);
+    }
+    const grassTufts = [];
+    const tuftMat = new THREE.MeshStandardMaterial({ color: 0xb5c944, roughness: 0.85 });
+    for (let i = 0; i < 36; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.6 + Math.random() * 2.5;
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55 + Math.random() * 0.25, 4), tuftMat);
+      tuft.position.set(Math.cos(a) * r, 0.45, Math.sin(a) * r);
+      biomeProps.grassland.add(tuft);
+      grassTufts.push({ m: tuft, p: i * 0.6 });
+    }
+
+    const windStreaks = [];
+    const streakMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: 0.35 });
+    for (let i = 0; i < 8; i++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.03), streakMat);
+      st.position.set((Math.random() - 0.5) * 5.5, 0.9 + Math.random() * 1.6, (Math.random() - 0.5) * 4.5);
+      biomeProps.grassland.add(st);
+      windStreaks.push({ m: st, sp: 0.04 + Math.random() * 0.03 });
+    }
+
+    // 4. LIVING 3D FOOD CHAIN RING (glowing arc tube + pulses + 5 emoji badge totems)
+    const ringRadius = 5.45;
+    const foodRingGroup = new THREE.Group();
+    diorama.add(foodRingGroup);
+
+    const arcMat = new THREE.MeshBasicMaterial({ color: BIOMES.ocean.arcColor, transparent: true, opacity: 0.72 });
+    const energyArc = new THREE.Mesh(new THREE.TorusGeometry(ringRadius, 0.055, 12, 96), arcMat);
+    energyArc.rotation.x = Math.PI / 2;
+    foodRingGroup.add(energyArc);
+
+    const pulses = [];
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (let i = 0; i < 5; i++) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), pulseMat);
+      foodRingGroup.add(p);
+      pulses.push({ m: p, a: (i / 5) * Math.PI * 2 });
+    }
+
+    function createBadgeTexture(emoji, ringColor) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const cx = c.getContext("2d");
+
+      cx.fillStyle = "#faf3e3";
+      cx.beginPath();
+      cx.arc(128, 128, 114, 0, Math.PI * 2);
+      cx.fill();
+
+      cx.strokeStyle = ringColor;
+      cx.lineWidth = 14;
+      cx.beginPath();
+      cx.arc(128, 128, 96, 0, Math.PI * 2);
+      cx.stroke();
+
+      cx.strokeStyle = "#2b2118";
+      cx.lineWidth = 10;
+      cx.beginPath();
+      cx.arc(128, 128, 114, 0, Math.PI * 2);
+      cx.stroke();
+
+      cx.font = "116px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      cx.fillText(emoji, 128, 136);
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    let totems = [];
+    function rebuildTotems(biomeKey) {
+      totems.forEach(t => foodRingGroup.remove(t.sprite));
+      totems = [];
+      const b = BIOMES[biomeKey];
+      b.chain.forEach((entry, idx) => {
+        const ang = (idx / 5) * Math.PI * 2 - Math.PI / 2;
+        const mat = new THREE.SpriteMaterial({ map: createBadgeTexture(entry.icon, b.accent), transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(1.38, 1.38, 1);
+        sprite.position.set(Math.cos(ang) * ringRadius, 0.35, Math.sin(ang) * ringRadius);
+        sprite.userData = { ...entry, index: idx };
+        foodRingGroup.add(sprite);
+        totems.push({ sprite, baseAng: ang });
+      });
+    }
+
+    // --- APPLY BIOME ---
+    function applyBiome(biomeKey, withChime = true) {
+      const b = BIOMES[biomeKey];
+      if (!b) return;
+      currentBiome = biomeKey;
+
+      const root = document.documentElement.style;
+      root.setProperty("--accent", b.accent);
+      root.setProperty("--glow", b.glow);
+      root.setProperty("--sky-top", b.sky[0]);
+      root.setProperty("--sky-mid", b.sky[1]);
+      root.setProperty("--sky-bot", b.sky[2]);
+
+      scene.fog.color.setHex(b.fog);
+      hemiLight.color.setHex(b.hemiColor);
+      dirLight.color.setHex(b.dirColor);
+      rimLight.color.setHex(b.arcColor);
+      underGlow.color.setHex(b.crystalColor);
+
+      topMat.color.setHex(b.topColor);
+      waterMat.color.setHex(b.waterColor);
+      waterMat.opacity = b.waterOp;
+      earthMat.color.setHex(b.earthColor);
+      rockMat.color.setHex(b.rockColor);
+      crystalMat.color.setHex(b.crystalColor);
+      crystalMat.emissive.setHex(b.crystalColor);
+      arcMat.color.setHex(b.arcColor);
+      filigreeMat.color.setHex(b.arcColor);
+      orbitDustMat.color.setHex(b.crystalColor);
+
+      nebulaSprites.forEach((sp, i) => {
+        if (sp.material.map) sp.material.map.dispose();
+        sp.material.map = createNebulaTexture(b.nebula[i % 3]);
+        sp.material.needsUpdate = true;
+      });
+
+      Object.keys(biomeProps).forEach(k => {
+        biomeProps[k].visible = k === biomeKey;
+      });
+
+      document.querySelectorAll(".wax-seal").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.biome === biomeKey);
+      });
+
+      // Update Field Notes Polaroid
+      document.getElementById("modalTitle").textContent = `${b.name} Field Notes`;
+      const list = document.getElementById("modalChainList");
+      list.innerHTML = "";
+      b.chain.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "chain-item";
+        div.innerHTML = `
+          <span class="chain-tier">${item.tier}</span>
+          <span style="font-size:1.35rem">${item.icon}</span>
+          <div class="chain-text"><strong>${item.name}</strong><span>${item.note}</span></div>
+        `;
+        list.appendChild(div);
+      });
+
+      rebuildTotems(biomeKey);
+      startAmbient(biomeKey);
+      if (withChime) playNote(392, 0.16, "triangle", 0.08);
+    }
+
+    // --- ENERGY WAVE CHAIN REACTION (Ascending Pentatonic Marimba/Chime Scale) ---
+    let waveActive = false;
+    let waveStartIdx = 0;
+    let waveTime = 0;
+    const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0];
+
+    function triggerWave(startIdx) {
+      waveActive = true;
+      waveStartIdx = startIdx;
+      waveTime = 0;
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => {
+          playNote(pentatonic[i], 0.28, "triangle", 0.09);
+        }, i * 135);
+      }
+    }
+
+    // --- INTERACTION: Drag-to-Spin, Raycast Tooltip, Click-to-Pulse ---
+    let isDragging = false;
+    let didDrag = false;
+    let prevX = 0, prevY = 0;
+    let targetRotY = 0.2, currentRotY = 0.2;
+    let targetRotX = 0.12, currentRotX = 0.12;
+    let hoveredTotem = null;
+
+    const pointer = new THREE.Vector2(-10, -10);
+    const raycaster = new THREE.Raycaster();
+    const tooltip = document.getElementById("fieldTooltip");
+    const ttTier = document.getElementById("ttTier");
+    const ttIcon = document.getElementById("ttIcon");
+    const ttName = document.getElementById("ttName");
+    const ttNote = document.getElementById("ttNote");
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      didDrag = false;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (isDragging && !didDrag && hoveredTotem) {
+        triggerWave(hoveredTotem.userData.index);
+      }
+      isDragging = false;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      if (isDragging) {
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
+        targetRotY += dx * 0.008;
+        targetRotX = Math.max(-0.35, Math.min(0.45, targetRotX + dy * 0.004));
+        prevX = e.clientX;
+        prevY = e.clientY;
+      }
+      tooltip.style.left = `${Math.min(window.innerWidth - 125, Math.max(125, e.clientX))}px`;
+      tooltip.style.top = `${Math.max(110, e.clientY)}px`;
+    });
+
+    // Parallax 3D Tilt for PLAY Button
+    const playBtn = document.getElementById("playBtn");
+    playBtn.addEventListener("pointermove", (e) => {
+      const r = playBtn.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      playBtn.style.transform = `rotateX(${-y * 16}deg) rotateY(${x * 16}deg) translateY(-2px)`;
+    });
+    playBtn.addEventListener("pointerleave", () => {
+      playBtn.style.transform = "";
+    });
+
+    // UI Bindings
+    document.querySelectorAll(".wax-seal").forEach(btn => {
+      btn.addEventListener("click", () => applyBiome(btn.dataset.biome, true));
+    });
+
+    const notesModal = document.getElementById("notesModal");
+    document.getElementById("notesBtn").addEventListener("click", () => {
+      notesModal.classList.add("open");
+      playNote(520, 0.1);
+    });
+    document.getElementById("closeNotes").addEventListener("click", () => {
+      notesModal.classList.remove("open");
+      playNote(340, 0.08);
+    });
+    notesModal.addEventListener("click", (e) => {
+      if (e.target === notesModal) notesModal.classList.remove("open");
+    });
+
+    const soundIcon = document.getElementById("soundIcon");
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundIcon.textContent = soundOn ? "🔊" : "🔇";
+      if (soundOn) {
+        playNote(587, 0.1);
+        startAmbient(currentBiome);
+      } else {
+        stopAmbient();
+      }
+    });
+
+    const launchToast = document.getElementById("launchToast");
+    const launchTitle = document.getElementById("launchTitle");
+    playBtn.addEventListener("click", () => {
+      if (isZooming) return;
+      isZooming = true;
+      playNote(523.25, 0.14);
+      setTimeout(() => playNote(783.99, 0.24), 90);
+      launchTitle.textContent = `Entering ${BIOMES[currentBiome].name}...`;
+      launchToast.classList.add("show");
+      if (typeof window.onPlay === "function") window.onPlay(currentBiome);
+      setTimeout(() => {
+        isZooming = false;
+        launchToast.classList.remove("show");
+      }, 2200);
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- ANIMATION LOOP ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Gentle auto-orbit when not dragging
+      if (!isDragging) targetRotY += 0.0018;
+      currentRotY += (targetRotY - currentRotY) * 0.08;
+      currentRotX += (targetRotX - currentRotX) * 0.08;
+      diorama.rotation.y = currentRotY;
+      diorama.rotation.x = currentRotX;
+      diorama.position.y = Math.sin(t * 0.9) * 0.18;
+
+      // Astrolabe inner ring gentle precession
+      gimbalInner.rotation.z = -0.35 + Math.sin(t * 0.5) * 0.12;
+
+      // Outer space observatory motion
+      starsFar.rotation.y = t * 0.008;
+      starsNear.rotation.y = t * 0.016;
+      orbitDust.rotation.y = -t * 0.03;
+      armillaryCage.rotation.y = t * 0.025;
+      armillaryCage.rotation.x = Math.sin(t * 0.1) * 0.08;
+
+      // Animated water foam/ripple rings around the island edges
+      const rScale1 = 1 + ((t * 0.35) % 0.18);
+      ripple1.scale.set(rScale1, rScale1, 1);
+      rippleMat1.opacity = 0.42 * (1 - ((t * 0.35) % 0.18) / 0.18);
+      const rScale2 = 1 + (((t * 0.35) + 0.09) % 0.18);
+      ripple2.scale.set(rScale2, rScale2, 1);
+      rippleMat2.opacity = 0.36 * (1 - (((t * 0.35) + 0.09) % 0.18) / 0.18);
+
+      // Faint shooting stars
+      shootingStars.forEach(s => {
+        s.life += 0.016;
+        if (s.life > 0 && s.life < 1.1) {
+          s.line.position.x += s.vx;
+          s.line.position.y += s.vy;
+          s.mat.opacity = Math.sin((s.life / 1.1) * Math.PI) * 0.55;
+        } else if (s.life >= 1.1) {
+          s.mat.opacity = 0;
+          s.life = -(3 + Math.random() * 5);
+          s.line.position.set(-18 + Math.random() * 20, 6 + Math.random() * 8, -22);
+          s.vx = 0.38 + Math.random() * 0.18;
+          s.vy = -0.14 - Math.random() * 0.08;
+        }
+      });
+
+      // Dynamic Biome Weather & Life
+      if (currentBiome === "ocean") {
+        kelpList.forEach(k => {
+          k.m.rotation.z = Math.sin(t * 1.8 + k.p) * 0.18;
+        });
+        fishList.forEach(f => {
+          const a = t * f.sp + f.ph;
+          f.m.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 2 + f.ph) * 0.08, Math.sin(a) * f.r);
+          f.m.rotation.y = -a;
+        });
+        const bp = bubbleGeo.attributes.position;
+        for (let i = 0; i < bubbleCount; i++) {
+          let y = bp.getY(i) + 0.022;
+          if (y > 2.8) y = 0.25;
+          bp.setY(i, y);
+        }
+        bp.needsUpdate = true;
+      } else if (currentBiome === "swamp") {
+        mistDisc.rotation.z = t * 0.08;
+        const fp = ffGeo.attributes.position;
+        for (let i = 0; i < fireflyCount; i++) {
+          fp.setY(i, fp.getY(i) + Math.sin(t * 1.8 + i) * 0.008);
+        }
+        fp.needsUpdate = true;
+      } else if (currentBiome === "forest") {
+        const lp = leafGeo.attributes.position;
+        for (let i = 0; i < leafCount; i++) {
+          let y = lp.getY(i) - 0.016;
+          let x = lp.getX(i) + Math.sin(t + i) * 0.008;
+          if (y < 0.3) y = 3.8;
+          lp.setY(i, y);
+          lp.setX(i, x);
+        }
+        lp.needsUpdate = true;
+      } else if (currentBiome === "grassland") {
+        grassTufts.forEach(g => {
+          g.m.rotation.z = Math.sin(t * 2.4 + g.p) * 0.22;
+        });
+        windStreaks.forEach(w => {
+          w.m.position.x += w.sp;
+          if (w.m.position.x > 3.2) w.m.position.x = -3.2;
+        });
+      }
+
+      // Traveling energy pulses around the Food Chain Ring
+      pulses.forEach(p => {
+        p.a += waveActive ? 0.045 : 0.012;
+        p.m.position.set(Math.cos(p.a) * ringRadius, 0, Math.sin(p.a) * ringRadius);
+      });
+
+      // Wave bounce reaction on the 5 totems
+      if (waveActive) {
+        waveTime += 0.016;
+        if (waveTime > 1.2) waveActive = false;
+      }
+
+      const totemSprites = totems.map((obj, idx) => {
+        let bounce = 0;
+        let boost = 1;
+        if (waveActive) {
+          const order = (idx - waveStartIdx + 5) % 5;
+          const d = Math.abs(waveTime - order * 0.135);
+          if (d < 0.18) {
+            const k = 1 - d / 0.18;
+            bounce = k * 0.65;
+            boost = 1 + k * 0.32;
+          }
+        }
+        obj.sprite.position.y = 0.35 + Math.sin(t * 2 + idx) * 0.12 + bounce;
+        if (obj.sprite !== hoveredTotem) {
+          obj.sprite.scale.lerp(new THREE.Vector3(1.38 * boost, 1.38 * boost, 1), 0.18);
+        }
+        return obj.sprite;
+      });
+
+      // Camera Play zoom-in transition
+      const goalZ = isZooming ? 7.6 : baseCamZ;
+      camera.position.z += (goalZ - camera.position.z) * 0.06;
+      camera.lookAt(0, 0.35, 0);
+
+      // Raycast hover for tooltip
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(totemSprites, false);
+      if (hits.length > 0 && !isDragging) {
+        const hit = hits[0].object;
+        if (hoveredTotem !== hit) {
+          hoveredTotem = hit;
+          const d = hit.userData;
+          ttTier.textContent = d.tier;
+          ttIcon.textContent = d.icon;
+          ttName.textContent = d.name;
+          ttNote.textContent = d.note;
+          tooltip.classList.add("visible");
+          playNote(pentatonic[d.index], 0.08, "sine", 0.05);
+        }
+        hit.scale.lerp(new THREE.Vector3(1.72, 1.72, 1), 0.2);
+      } else if (hoveredTotem) {
+        tooltip.classList.remove("visible");
+        hoveredTotem = null;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    applyBiome("ocean", false);
+    animate();
+  </script>
+</body>
+</html>
